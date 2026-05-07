@@ -1,0 +1,68 @@
+USE master;
+GO
+
+IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = 'ExpenseClaim')
+    CREATE DATABASE ExpenseClaim;
+GO
+
+USE ExpenseClaim;
+GO
+
+IF OBJECT_ID('ClaimDecisions', 'U') IS NOT NULL DROP TABLE ClaimDecisions;
+IF OBJECT_ID('ClaimLines', 'U') IS NOT NULL DROP TABLE ClaimLines;
+IF OBJECT_ID('Claims', 'U') IS NOT NULL DROP TABLE Claims;
+IF OBJECT_ID('Users', 'U') IS NOT NULL DROP TABLE Users;
+GO
+
+CREATE TABLE Users (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
+    Email NVARCHAR(256) NOT NULL,
+    PasswordHash NVARCHAR(512) NOT NULL,
+    Role NVARCHAR(20) NOT NULL CHECK (Role IN ('Employee', 'Manager')),
+    DisplayName NVARCHAR(256) NOT NULL,
+    CONSTRAINT UQ_Users_Email UNIQUE (Email)
+);
+GO
+
+CREATE TABLE Claims (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
+    OwnerUserId UNIQUEIDENTIFIER NOT NULL,
+    Title NVARCHAR(256) NOT NULL,
+    PeriodFrom DATE NOT NULL,
+    PeriodTo DATE NOT NULL,
+    Currency CHAR(3) NOT NULL,
+    Status NVARCHAR(20) NOT NULL CHECK (Status IN ('Draft', 'Submitted', 'Approved', 'Rejected')),
+    Total DECIMAL(18,2) NOT NULL DEFAULT 0,
+    CreatedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+    UpdatedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+    CONSTRAINT FK_Claims_Users FOREIGN KEY (OwnerUserId) REFERENCES Users(Id)
+);
+GO
+
+CREATE TABLE ClaimLines (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
+    ClaimId UNIQUEIDENTIFIER NOT NULL,
+    LineDate DATE NOT NULL,
+    Category NVARCHAR(20) NOT NULL CHECK (Category IN ('Travel', 'Meals', 'Lodging', 'Other')),
+    Description NVARCHAR(500) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL,
+    Note NVARCHAR(1000) NULL,
+    CONSTRAINT FK_ClaimLines_Claims FOREIGN KEY (ClaimId) REFERENCES Claims(Id) ON DELETE CASCADE
+);
+GO
+
+CREATE TABLE ClaimDecisions (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY DEFAULT NEWID(),
+    ClaimId UNIQUEIDENTIFIER NOT NULL,
+    DecidedByUserId UNIQUEIDENTIFIER NOT NULL,
+    Decision NVARCHAR(20) NOT NULL CHECK (Decision IN ('Approved', 'Rejected')),
+    Comment NVARCHAR(1000) NOT NULL,
+    DecidedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+    CONSTRAINT FK_ClaimDecisions_Claims FOREIGN KEY (ClaimId) REFERENCES Claims(Id),
+    CONSTRAINT FK_ClaimDecisions_Users FOREIGN KEY (DecidedByUserId) REFERENCES Users(Id)
+);
+GO
+
+CREATE INDEX IX_Claims_Status_UpdatedAt ON Claims(Status, UpdatedAt DESC);
+CREATE INDEX IX_Claims_OwnerUserId ON Claims(OwnerUserId);
+GO
