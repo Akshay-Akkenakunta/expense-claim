@@ -1,0 +1,181 @@
+<div class="mq-shell">
+
+  <!-- ── Top App Bar ──────────────────────────────── -->
+  <nav class="app-bar">
+    <div class="bar-brand">
+      <span class="brand-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+      <span class="brand-name">Expense Claims</span>
+    </div>
+
+    <div class="bar-end">
+      <div class="user-pill">
+        <span class="avatar">{{ userInitials }}</span>
+        <div class="user-info">
+          <span class="user-name">{{ auth.currentUser()?.displayName }}</span>
+          <span class="role-badge">Manager</span>
+        </div>
+      </div>
+      <button class="signout-btn" (click)="auth.logout()" title="Sign out">
+        <i class="fas fa-right-from-bracket"></i>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ─────────────────────────────── -->
+  <main class="page-wrap">
+
+    <!-- Page heading -->
+    <div class="page-head">
+      <div class="page-head-text">
+        <h1>Review Queue</h1>
+        <p>Review and decide on employee expense claims</p>
+      </div>
+    </div>
+
+    <!-- Quick-filter stat cards -->
+    <div class="stat-grid">
+      <button class="stat-card"
+        [class.active]="statusFilter === ''"
+        (click)="setFilter('')">
+        <span class="stat-icon all"><i class="fas fa-layer-group"></i></span>
+        <div class="stat-body">
+          <span class="stat-label">All Claims</span>
+          @if (statusFilter === '') {
+            <span class="stat-count">{{ totalCount }}</span>
+          }
+        </div>
+      </button>
+
+      <button class="stat-card"
+        [class.active]="statusFilter === 'Submitted'"
+        (click)="setFilter('Submitted')">
+        <span class="stat-icon pending"><i class="fas fa-hourglass-half"></i></span>
+        <div class="stat-body">
+          <span class="stat-label">Pending Review</span>
+          @if (statusFilter === 'Submitted') {
+            <span class="stat-count">{{ totalCount }}</span>
+          }
+        </div>
+      </button>
+
+      <button class="stat-card"
+        [class.active]="statusFilter === 'Approved'"
+        (click)="setFilter('Approved')">
+        <span class="stat-icon approved"><i class="fas fa-circle-check"></i></span>
+        <div class="stat-body">
+          <span class="stat-label">Approved</span>
+          @if (statusFilter === 'Approved') {
+            <span class="stat-count">{{ totalCount }}</span>
+          }
+        </div>
+      </button>
+
+      <button class="stat-card"
+        [class.active]="statusFilter === 'Rejected'"
+        (click)="setFilter('Rejected')">
+        <span class="stat-icon rejected"><i class="fas fa-circle-xmark"></i></span>
+        <div class="stat-body">
+          <span class="stat-label">Rejected</span>
+          @if (statusFilter === 'Rejected') {
+            <span class="stat-count">{{ totalCount }}</span>
+          }
+        </div>
+      </button>
+    </div>
+
+    <!-- Table card -->
+    <div class="table-card">
+
+      <!-- Table toolbar -->
+      <div class="table-toolbar">
+        <div class="toolbar-left">
+          <i class="fas fa-filter toolbar-icon"></i>
+          <select [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
+            <option value="">All (non-draft)</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        @if (!loading) {
+          <span class="result-count">
+            <i class="fas fa-receipt"></i>
+            {{ totalCount }} claim{{ totalCount !== 1 ? 's' : '' }}
+          </span>
+        }
+      </div>
+
+      @if (errorMessage) {
+        <div class="alert alert-error mx" role="alert">
+          <i class="fas fa-triangle-exclamation"></i> {{ errorMessage }}
+        </div>
+      }
+
+      @if (loading) {
+        <div class="spinner-wrap">
+          <span class="spinner"></span> Loading claims&hellip;
+        </div>
+      } @else if (claims.length === 0) {
+        <div class="empty-state">
+          <i class="fas fa-inbox empty-icon"></i>
+          <p>No claims to review</p>
+          <small>Check back later or change the filter above</small>
+        </div>
+      } @else {
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Employee</th>
+              <th>Period</th>
+              <th>Currency</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (claim of claims; track claim.id) {
+              <tr class="clickable" [routerLink]="['/claims', claim.id]">
+                <td class="td-title">
+                  <i class="fas fa-file-lines row-icon"></i>
+                  {{ claim.title }}
+                </td>
+                <td>
+                  <span class="employee-name">
+                    <i class="fas fa-user row-icon-sm"></i>
+                    {{ claim.ownerName }}
+                  </span>
+                </td>
+                <td class="td-period">
+                  {{ claim.periodFrom | date:'MMM d' }} &ndash; {{ claim.periodTo | date:'MMM d, y' }}
+                </td>
+                <td class="td-currency">{{ claim.currency }}</td>
+                <td class="td-amount">{{ claim.total | number:'1.2-2' }}</td>
+                <td>
+                  <span class="badge badge-{{ claim.status.toLowerCase() }}">
+                    {{ claim.status }}
+                  </span>
+                </td>
+                <td class="td-date">{{ claim.updatedAt | date:'MMM d, y' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        @if (totalPages > 1) {
+          <div class="pagination">
+            <button class="btn btn-outline" [disabled]="page === 1" (click)="goPage(page - 1)">
+              <i class="fas fa-chevron-left"></i> Prev
+            </button>
+            <span>Page {{ page }} of {{ totalPages }}</span>
+            <button class="btn btn-outline" [disabled]="page === totalPages" (click)="goPage(page + 1)">
+              Next <i class="fas fa-chevron-right"></i>
+            </button>
+          </div>
+        }
+      }
+    </div>
+
+  </main>
+</div>

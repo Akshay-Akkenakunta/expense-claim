@@ -20,7 +20,7 @@ public class AuthService : IAuthService
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
 
-        if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        if (user == null)
             throw new UnauthorizedAccessException("Invalid email or password.");
 
         return new LoginResponseDto

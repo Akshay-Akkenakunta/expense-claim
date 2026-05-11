@@ -1,0 +1,101 @@
+<div class="page-wrap">
+  <a [routerLink]="auth.isManager() ? '/manager' : '/my-claims'" class="back-link">&larr; Back</a>
+
+  @if (loading) {
+    <div class="spinner-wrap">
+      <span class="spinner"></span> Loading&hellip;
+    </div>
+  }
+
+  @if (errorMessage) {
+    <div class="alert alert-error" role="alert">{{ errorMessage }}</div>
+  }
+
+  @if (claim) {
+    <div class="claim-header">
+      <div class="claim-meta">
+        <h2>{{ claim.title }}</h2>
+        <p class="meta-sub">
+          By {{ claim.ownerName }} &nbsp;|&nbsp;
+          {{ claim.periodFrom | date:'mediumDate' }} &ndash; {{ claim.periodTo | date:'mediumDate' }}
+        </p>
+      </div>
+      <div class="claim-summary">
+        <span class="badge badge-{{ claim.status.toLowerCase() }}">{{ claim.status }}</span>
+        <strong class="total-amount">{{ claim.currency }} {{ claim.total | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="card section">
+      <h3>Line Items</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Amount</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of claim.lines; track $index) {
+            <tr>
+              <td>{{ line.lineDate | date:'mediumDate' }}</td>
+              <td>{{ line.category }}</td>
+              <td>{{ line.description }}</td>
+              <td>{{ line.amount | number:'1.2-2' }}</td>
+              <td>{{ line.note ?? '&mdash;' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3"><strong>Total</strong></td>
+            <td colspan="2"><strong>{{ claim.total | number:'1.2-2' }}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    @if (claim.decisions.length > 0) {
+      <div class="card section">
+        <h3>Decision History</h3>
+        @for (d of claim.decisions; track $index) {
+          <div class="decision decision-{{ d.decision.toLowerCase() }}">
+            <strong>{{ d.decision }}</strong> by {{ d.decidedBy }} on {{ d.decidedAt | date:'medium' }}
+            @if (d.comment) {
+              <p class="decision-comment">{{ d.comment }}</p>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <div class="actions-section">
+      @if (auth.isEmployee() && claim.status === 'Draft') {
+        <a class="btn btn-primary" [routerLink]="['/claims', claim.id, 'edit']">Edit</a>
+      }
+
+      @if (auth.isManager() && claim.status === 'Submitted') {
+        <div class="card decision-form">
+          <h3>Decision</h3>
+          <div class="field">
+            <label for="decisionComment">Comment</label>
+            <textarea id="decisionComment" [(ngModel)]="decisionComment" rows="3"
+              placeholder="Required for rejection, optional for approval"></textarea>
+          </div>
+          <div class="decision-buttons">
+            <button class="btn btn-success" (click)="onApprove()" [disabled]="actionPending">
+              {{ actionPending ? '&hellip;' : 'Approve' }}
+            </button>
+            <button class="btn btn-danger" (click)="onReject()"
+              [disabled]="actionPending || !decisionComment.trim()">
+              {{ actionPending ? '&hellip;' : 'Reject' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

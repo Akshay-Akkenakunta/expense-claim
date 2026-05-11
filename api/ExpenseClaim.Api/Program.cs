@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using ExpenseClaim.Api.Middleware;
 using ExpenseClaim.Application.Services;
 using ExpenseClaim.Infrastructure.Data;
@@ -10,7 +11,8 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -42,6 +44,7 @@ builder.Services.AddDbContext<ExpenseClaimDbContext>(options =>
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

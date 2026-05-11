@@ -91,9 +91,12 @@ public class ClaimsService : IClaimsService
         claim.Currency = dto.Currency;
         claim.UpdatedAt = DateTime.UtcNow;
 
-        // Delete-then-insert in the same SaveChanges = one transaction
-        _db.ClaimLines.RemoveRange(claim.Lines);
-        claim.Lines = dto.Lines.Select(l => new ClaimLine
+        // Snapshot old lines before touching the navigation property to avoid
+        // EF relationship-fixup corrupting the Deleted state of the old rows.
+        var oldLines = claim.Lines.ToList();
+        _db.ClaimLines.RemoveRange(oldLines);
+
+        var newLines = dto.Lines.Select(l => new ClaimLine
         {
             Id = Guid.NewGuid(),
             ClaimId = claim.Id,
@@ -104,8 +107,10 @@ public class ClaimsService : IClaimsService
             Note = l.Note
         }).ToList();
 
+        _db.ClaimLines.AddRange(newLines);
+
         // Server recomputes total
-        claim.Total = claim.Lines.Sum(l => l.Amount);
+        claim.Total = newLines.Sum(l => l.Amount);
 
         await _db.SaveChangesAsync();
         return await GetByIdInternalAsync(claim.Id);

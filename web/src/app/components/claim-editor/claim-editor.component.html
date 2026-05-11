@@ -1,0 +1,312 @@
+<div class="ce-shell">
+
+  <!-- ── App Bar ──────────────────────────────────────── -->
+  <nav class="app-bar">
+    <div class="bar-brand">
+      <span class="brand-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+      <span class="brand-name">Expense Claims</span>
+    </div>
+    <div class="bar-end">
+      <div class="user-pill">
+        <span class="avatar">{{ userInitials }}</span>
+        <div class="user-info">
+          <span class="user-name">{{ auth.currentUser()?.displayName }}</span>
+          <span class="role-badge">Employee</span>
+        </div>
+      </div>
+      <a routerLink="/my-claims" class="nav-icon-btn" title="Back to My Claims">
+        <i class="fas fa-arrow-left"></i>
+      </a>
+    </div>
+  </nav>
+
+  <!-- ── Main ─────────────────────────────────────────── -->
+  <main class="page-wrap">
+
+    <!-- Page heading -->
+    <div class="page-head">
+      <div class="head-icon">
+        <i class="fas {{ isEdit ? 'fa-pen-to-square' : 'fa-file-circle-plus' }}"></i>
+      </div>
+      <div>
+        <h1>{{ isEdit ? 'Edit Expense Claim' : 'New Expense Claim' }}</h1>
+        <p>{{ isEdit ? 'Update the details of your claim below' : 'Fill in the details to create a new expense claim' }}</p>
+      </div>
+    </div>
+
+    @if (errorMessage) {
+      <div class="alert alert-error page-alert" role="alert">
+        <i class="fas fa-triangle-exclamation"></i> {{ errorMessage }}
+      </div>
+    }
+
+    <!-- Form wraps both columns so the sidebar submit button works -->
+    <form [formGroup]="form" (ngSubmit)="onSave()" novalidate>
+      <div class="editor-layout">
+
+        <!-- ── LEFT: Form sections ──────────────────── -->
+        <div class="editor-main">
+
+          <!-- Claim Details card -->
+          <div class="form-card">
+            <div class="form-card-head">
+              <span class="card-head-icon"><i class="fas fa-file-lines"></i></span>
+              <h2>Claim Details</h2>
+            </div>
+
+            <div class="form-grid">
+              <!-- Title full-width -->
+              <div class="field span-full">
+                <label for="title">Claim Title *</label>
+                <input id="title" formControlName="title" type="text"
+                  placeholder="e.g. Q1 Travel Expenses — New York Trip" />
+                @if (form.get('title')?.invalid && form.get('title')?.touched) {
+                  <span class="field-error">
+                    <i class="fas fa-circle-exclamation"></i> Title is required
+                  </span>
+                }
+              </div>
+
+              <!-- Period From -->
+              <div class="field">
+                <label for="periodFrom">
+                  <i class="fas fa-calendar-day field-icon"></i> Period From *
+                </label>
+                <input id="periodFrom" formControlName="periodFrom" type="date" />
+              </div>
+
+              <!-- Period To -->
+              <div class="field">
+                <label for="periodTo">
+                  <i class="fas fa-calendar-check field-icon"></i> Period To *
+                </label>
+                <input id="periodTo" formControlName="periodTo" type="date" />
+              </div>
+
+              <!-- Currency -->
+              <div class="field">
+                <label for="currency">
+                  <i class="fas fa-coins field-icon"></i> Currency *
+                </label>
+                <div class="icon-select-wrap">
+                  <select id="currency" formControlName="currency">
+                    <option value="USD">USD &mdash; US Dollar</option>
+                    <option value="EUR">EUR &mdash; Euro</option>
+                    <option value="GBP">GBP &mdash; British Pound</option>
+                    <option value="INR">INR &mdash; Indian Rupee</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Line Items card -->
+          <div class="form-card">
+            <div class="form-card-head">
+              <span class="card-head-icon green"><i class="fas fa-list-check"></i></span>
+              <h2>Expense Line Items</h2>
+              <button type="button" class="btn btn-outline add-line-btn" (click)="addLine()">
+                <i class="fas fa-plus"></i> Add Line
+              </button>
+            </div>
+
+            @if (lines.length === 0) {
+              <div class="lines-empty">
+                <i class="fas fa-receipt"></i>
+                <p>No expense lines yet</p>
+                <small>Click "Add Line" above to start adding expenses</small>
+                <button type="button" class="btn btn-primary" (click)="addLine()">
+                  <i class="fas fa-plus"></i> Add First Line
+                </button>
+              </div>
+            }
+
+            <div formArrayName="lines">
+              @for (line of lines.controls; track $index; let i = $index) {
+                <div [formGroupName]="i" class="line-card">
+
+                  <div class="line-num">{{ i + 1 }}</div>
+
+                  <div class="line-body">
+                    <!-- Top row: date · category · amount -->
+                    <div class="line-top">
+                      <div class="field">
+                        <label>Date *</label>
+                        <input formControlName="lineDate" type="date" />
+                      </div>
+
+                      <div class="field">
+                        <label>Category *</label>
+                        <div class="cat-select-wrap">
+                          <i class="fas {{ categoryIcon(line.get('category')?.value) }} cat-icon"></i>
+                          <select formControlName="category">
+                            <option value="Travel">Travel</option>
+                            <option value="Meals">Meals</option>
+                            <option value="Lodging">Lodging</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="field field-amt">
+                        <label>Amount *</label>
+                        <div class="amt-input">
+                          <span class="amt-prefix">{{ form.get('currency')?.value }}</span>
+                          <input formControlName="amount" type="number" step="0.01" min="0.01" placeholder="0.00" />
+                        </div>
+                        @if (line.get('amount')?.invalid && line.get('amount')?.touched) {
+                          <span class="field-error">Amount &gt; 0 required</span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Bottom row: description · note -->
+                    <div class="line-bottom">
+                      <div class="field field-desc">
+                        <label>Description *</label>
+                        <input formControlName="description" type="text"
+                          placeholder="What was this expense for?" />
+                        @if (line.get('description')?.invalid && line.get('description')?.touched) {
+                          <span class="field-error">Description is required</span>
+                        }
+                      </div>
+                      <div class="field field-note">
+                        <label>Note <span class="optional">optional</span></label>
+                        <input formControlName="note" type="text" placeholder="Additional context…" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" class="line-del" (click)="removeLine(i)"
+                    [disabled]="lines.length === 1" title="Remove this line">
+                    <i class="fas fa-trash-can"></i>
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+
+        </div><!-- /editor-main -->
+
+        <!-- ── RIGHT: Sticky Summary Sidebar ───────── -->
+        <aside class="summary-sidebar">
+          <div class="summary-card">
+
+            <h3 class="summary-title">
+              <i class="fas fa-calculator"></i> Summary
+            </h3>
+
+            <!-- Total amount -->
+            <div class="total-block" [class.over]="calculatedTotal > 5000">
+              <span class="total-label">Calculated Total</span>
+              <span class="total-value">
+                {{ form.get('currency')?.value }} {{ calculatedTotal | number:'1.2-2' }}
+              </span>
+              @if (calculatedTotal > 5000) {
+                <span class="over-msg">
+                  <i class="fas fa-triangle-exclamation"></i> Exceeds 5,000 limit
+                </span>
+              }
+            </div>
+
+            <!-- Progress bar -->
+            <div class="limit-track">
+              <div class="limit-fill"
+                [style.width.%]="totalPercent"
+                [class]="'fill-' + totalLimitColor">
+              </div>
+            </div>
+            <div class="limit-meta">
+              <span>0</span>
+              <span>Limit: 5,000</span>
+            </div>
+
+            <!-- Quick stats -->
+            <div class="quick-stats">
+              <div class="qs-item">
+                <i class="fas fa-list-ol"></i>
+                <span>{{ lines.length }} line{{ lines.length !== 1 ? 's' : '' }}</span>
+              </div>
+              @if (form.get('periodFrom')?.value && form.get('periodTo')?.value) {
+                <div class="qs-item">
+                  <i class="fas fa-calendar-days"></i>
+                  <span>
+                    {{ form.get('periodFrom')?.value | date:'MMM d' }}
+                    &ndash;
+                    {{ form.get('periodTo')?.value | date:'MMM d, y' }}
+                  </span>
+                </div>
+              }
+            </div>
+
+            <div class="summary-divider"></div>
+
+            <!-- Checklist -->
+            <div class="checklist">
+              <p class="checklist-label">Ready to submit?</p>
+              <div class="check-row" [class.done]="summaryChecks.title">
+                <i class="fas"
+                  [class.fa-circle-check]="summaryChecks.title"
+                  [class.fa-circle]="!summaryChecks.title"></i>
+                <span>Claim title</span>
+              </div>
+              <div class="check-row" [class.done]="summaryChecks.period">
+                <i class="fas"
+                  [class.fa-circle-check]="summaryChecks.period"
+                  [class.fa-circle]="!summaryChecks.period"></i>
+                <span>Period dates</span>
+              </div>
+              <div class="check-row" [class.done]="summaryChecks.lines">
+                <i class="fas"
+                  [class.fa-circle-check]="summaryChecks.lines"
+                  [class.fa-circle]="!summaryChecks.lines"></i>
+                <span>At least one line</span>
+              </div>
+              <div class="check-row" [class.done]="summaryChecks.amounts">
+                <i class="fas"
+                  [class.fa-circle-check]="summaryChecks.amounts"
+                  [class.fa-circle]="!summaryChecks.amounts"></i>
+                <span>Valid amounts</span>
+              </div>
+            </div>
+
+            <div class="summary-divider"></div>
+
+            <!-- Action buttons -->
+            <div class="sidebar-actions">
+              <button type="submit" class="btn btn-primary action-btn"
+                [disabled]="savePending || form.invalid">
+                @if (savePending) {
+                  <i class="fas fa-spinner fa-spin"></i>
+                } @else {
+                  <i class="fas fa-floppy-disk"></i>
+                }
+                {{ savePending ? 'Saving…' : 'Save as Draft' }}
+              </button>
+
+              @if (isEdit && claimId) {
+                <button type="button" class="btn btn-success action-btn"
+                  (click)="onSubmitClaim()"
+                  [disabled]="submitPending || form.invalid || calculatedTotal > 5000">
+                  @if (submitPending) {
+                    <i class="fas fa-spinner fa-spin"></i>
+                  } @else {
+                    <i class="fas fa-paper-plane"></i>
+                  }
+                  {{ submitPending ? 'Submitting…' : 'Submit Claim' }}
+                </button>
+              }
+
+              <a routerLink="/my-claims" class="btn btn-ghost action-btn cancel-link">
+                <i class="fas fa-xmark"></i> Cancel
+              </a>
+            </div>
+
+          </div>
+        </aside>
+
+      </div><!-- /editor-layout -->
+    </form>
+
+  </main>
+</div>
